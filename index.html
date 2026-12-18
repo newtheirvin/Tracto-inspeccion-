@@ -452,7 +452,14 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const json = await res.json();
         if (json && Array.isArray(json.data)) {
-          inspections = json.data.map((r, i) => mapSheetRow(r, i)).filter(r => r.folio || r.placa !== "S/P");
+          inspections = json.data
+            .map((r, i) => mapSheetRow(r, i))
+            .filter(r => {
+              const f = String(r.folio || "").toLowerCase().trim();
+              if (!f || f.includes("obs_") || f === "folio" || f === "raspada" || f === "bien") return false;
+              if (r.placa === "S/P" && f.startsWith("ti-tr-")) return false;
+              return true;
+            });
           // Update alerts badge based on actual failures
           const failCount = inspections.filter(r => computeStats(r).hasFailure).length;
           const badge = document.getElementById("alerts-badge");
