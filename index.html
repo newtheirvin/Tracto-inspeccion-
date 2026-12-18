@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transportes Innovativos — Sistema de Inspecciones de Tractores (F001)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background: #FFFFFF; color: #0F172A; margin: 0; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card-clean {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      position: relative;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-clean::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 24px;
+      height: 24px;
+      border-top: 3px solid #C62828;
+      border-left: 3px solid #C62828;
+      border-top-left-radius: 10px;
+      pointer-events: none;
+    }
+    .card-clean::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 24px;
+      height: 24px;
+      border-bottom: 3px solid #1D4ED8;
+      border-right: 3px solid #1D4ED8;
+      border-bottom-right-radius: 10px;
+      pointer-events: none;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-item:hover { background: #F1F5F9; color: #0F172A; }
+    .nav-item.active { background: #EFF6FF; color: #1D4ED8; font-weight: 600; }
+    .badge-si { background: #DCFCE7; color: #166534; }
+    .badge-no { background: #FEE2E2; color: #991B1B; }
+    .badge-obs { background: #FFEDD5; color: #9A3412; }
+    .sidebar {
+      width: 252px;
+      background: #FFFFFF;
+      border-right: 1px solid #E2E8F0;
+      height: 100vh;
+      position: fixed;
+      top: 0;
+      left: 0;
+      overflow-y: auto;
+      z-index: 40;
+      transition: transform 0.25s ease;
+    }
+    @media (max-width: 1024px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-content { margin-left: 0 !important; }
+    }
+    .main-content { margin-left: 252px; min-height: 100vh; background: #FFFFFF; }
+  </style>
+</head>
+<body>
+  <div id="mobile-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar flex flex-col">
+    <div class="p-4 border-b border-slate-200">
+      <div class="flex flex-col items-center">
+        <img src="logo-innovativos.png" alt="INNOVATIVOS" class="max-h-14 w-auto object-contain"
+             onerror="this.style.display='none'; document.getElementById('logo-svg-fallback').style.display='block';" />
+        <svg id="logo-svg-fallback" style="display:none;" viewBox="0 0 280 95" class="w-44 h-auto" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="142" cy="30" rx="52" ry="20" fill="none" stroke="#0F265C" stroke-width="5" transform="rotate(-14 142 30)"/>
+          <polygon points="75,52 108,18 132,16 128,24 156,17 152,25 198,14 138,44 140,36 116,45 117,37" fill="#E11D2E"/>
+          <text x="140" y="75" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-style="italic" font-size="31" letter-spacing="1" fill="#0F265C">INNOVATIVOS</text>
+          <text x="140" y="90" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-style="italic" font-size="11.5" letter-spacing="0.8" fill="#E11D2E">INNOVANDO EL TRANSPORTE</text>
+        </svg>
+        <div class="text-[10px] font-bold tracking-widest text-slate-500 mt-1 uppercase">Inspección de Tractores</div>
+      </div>
+    </div>
+
+    <nav class="p-3 space-y-4 flex-1">
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">General</div>
+        <div class="space-y-0.5">
+          <div class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')">Dashboard</div>
+          <div class="nav-item" data-view="mensuales" onclick="navigate('mensuales')">Estadísticas mensuales</div>
+        </div>
+      </div>
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Operaciones</div>
+        <div class="space-y-0.5">
+          <div class="nav-item" data-view="nueva" onclick="navigate('nueva')">Nueva inspección de tractor</div>
+          <div class="nav-item" data-view="historial" onclick="navigate('historial')">Historial de inspecciones</div>
+          <div class="nav-item" data-view="tractores" onclick="navigate('tractores')">Control de tractores</div>
+          <div class="nav-item" data-view="fallas" onclick="navigate('fallas')">Análisis de fallas</div>
+        </div>
+      </div>
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Análisis</div>
+        <div class="space-y-0.5">
+          <div class="nav-item" data-view="conceptos" onclick="navigate('conceptos')">Cumplimiento por concepto</div>
+          <div class="nav-item" data-view="lineas" onclick="navigate('lineas')">Análisis por línea de tracción</div>
+          <div class="nav-item" data-view="observaciones" onclick="navigate('observaciones')">Observaciones recurrentes</div>
+          <div class="nav-item" data-view="comparativa" onclick="navigate('comparativa')">Comparativa mensual</div>
+        </div>
+      </div>
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Sistema</div>
+        <div class="space-y-0.5">
+          <div class="nav-item" data-view="reportes" onclick="navigate('reportes')">Reportes</div>
+          <div class="nav-item" data-view="configuracion" onclick="navigate('configuracion')">Configuración</div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="p-3 border-t border-slate-200 text-xs text-slate-500">
+      <div id="sync-status" class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span>Modo local (sin URL)</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main-content flex flex-col">
+    <header class="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-20">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700">☰</button>
+          <div>
+            <div id="breadcrumb" class="text-[11px] font-medium text-slate-400">Operaciones / Dashboard</div>
+            <div class="flex items-center gap-2.5">
+              <span class="w-1 h-6 bg-[#C62828] rounded-sm inline-block"></span>
+              <h1 id="page-title" class="text-xl font-bold text-slate-900 tracking-tight">Control de inspecciones</h1>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="navigate('nueva')" class="bg-[#C62828] hover:bg-red-800 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">
+            + Nueva inspección
+          </button>
+        </div>
+      </div>
+
+      <!-- Global Filters -->
+      <div id="global-filters" class="mt-4 flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
+        <select id="filter-year" onchange="applyFilters()" class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 bg-white text-slate-700">
+          <option value="">Todos los años</option>
+          <option value="2026" selected>2026</option>
+          <option value="2025">2025</option>
+        </select>
+        <select id="filter-month" onchange="applyFilters()" class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 bg-white text-slate-700">
+          <option value="">Todos los meses</option>
+          <option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option>
+          <option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option>
+          <option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option>
+          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+        </select>
+        <input id="filter-from" type="date" onchange="applyFilters()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700" title="Fecha inicio" />
+        <input id="filter-to" type="date" onchange="applyFilters()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700" title="Fecha fin" />
+        <select id="filter-linea" onchange="applyFilters()" class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 bg-white text-slate-700">
+          <option value="">Todas las líneas</option>
+        </select>
+        <select id="filter-placa" onchange="applyFilters()" class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 bg-white text-slate-700">
+          <option value="">Todas las placas</option>
+        </select>
+        <button onclick="resetFilters()" class="text-xs text-[#1D4ED8] hover:underline font-medium ml-1">Limpiar filtros</button>
+      </div>
+    </header>
+
+    <main id="view-container" class="p-6 flex-1 space-y-6"></main>
+  </div>
+
+  <!-- Slide-over Drawer -->
+  <div id="detail-drawer" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeDrawer()" class="absolute inset-0 bg-slate-900/40"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <div class="text-xs text-slate-400">Detalle de inspección</div>
+          <h3 id="drawer-title" class="text-lg font-bold text-slate-900">Folio</h3>
+        </div>
+        <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="drawer-body" class="p-6 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <script>
+    const CONCEPTOS = [
+      "Defensa",
+      "Motor (filtro de aire)",
+      "Tanques de combustible y agua",
+      "Cilindro de aire (freno)",
+      "Puerta de herramientas y equipos",
+      "Caja de batería",
+      "Llantas tracto",
+      "Quinta rueda",
+      "Chasis exterior",
+      "Mofles y escapes",
+      "Cabina (puertas y mecanismos de bloqueo)",
+      "Seguridad y limpieza",
+      "Piso de cabina y sección de pasajeros",
+      "Camarote (techo, piso, cama y accesorios)"
+    ];
+
+    let APPS_SCRIPT_URL = localStorage.getItem('ti_tractores_sheets_url') || '';
+    let ALL_RECORDS = JSON.parse(localStorage.getItem('ti_tractores_records') || '[]');
+    let FILTERED_RECORDS = [];
+    let currentView = 'dashboard';
+    let charts = {};
+
+    function saveLocal() {
+      localStorage.setItem('ti_tractores_records', JSON.stringify(ALL_RECORDS));
+    }
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('mobile-backdrop');
+      if (!sb || !bd) return;
+      sb.classList.toggle('open');
+      bd.classList.toggle('hidden');
+    }
+
+    function updateSyncStatus(text, colorClass) {
+      const el = document.getElementById('sync-status');
+      if (el) el.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span><span>${text}</span>`;
+    }
+
+    async function loadFromSheets() {
+      if (!APPS_SCRIPT_URL) {
+        updateSyncStatus('Modo local (sin URL)', 'bg-amber-500');
+        return;
+      }
+      updateSyncStatus('Sincronizando...', 'bg-blue-500');
+      try {
+        const res = await fetch(APPS_SCRIPT_URL);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.records)) {
+          ALL_RECORDS = data.records.map(mapSheetRowToRecord).filter(r => r.folio || r.placa);
+          saveLocal();
+          populateFilterOptions();
+          applyFilters();
+          updateSyncStatus(`Conectado (${ALL_RECORDS.length} reg.)`, 'bg-emerald-500');
+        } else {
+          updateSyncStatus('Error de respuesta', 'bg-red-500');
+        }
+      } catch (e) {
+        updateSyncStatus('Error al conectar', 'bg-red-500');
+      }
+    }
+
+    function normKey(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    }
+
+    function getVal(obj, candidates) {
+      const keys = Object.keys(obj);
+      for (const c of candidates) {
+        const nc = normKey(c);
+        const found = keys.find(k => normKey(k) === nc || normKey(k).includes(nc));
+        if (found !== undefined && obj[found] !== undefined && obj[found] !== null) return String(obj[found]).trim();
+      }
+      return '';
+    }
+
+    function mapSheetRowToRecord(row) {
+      const items = CONCEPTOS.map((name, idx) => {
+        const n = idx + 1;
+        const estado = getVal(row, [`P${n}_Estado`, name]).toUpperCase();
+        const obs = getVal(row, [`P${n}_Obs`, `Obs ${name}`, `Obs_${n}`]);
+        return {
+          name,
+          estado: (estado === 'SI' || estado === 'SÍ') ? 'SÍ' : (estado === 'NO' ? 'NO' : ''),
+          obs
+        };
+      });
+      return {
+        folio: getVal(row, ['Folio']),
+        fecha: getVal(row, ['Fecha']).slice(0, 10),
+        horario: getVal(row, ['Horario', 'Horario de inspección']),
+        linea: getVal(row, ['Linea_Traccion', 'Línea de tracción', 'Linea']),
+        placa: getVal(row, ['Placa_Tractor', 'Placa del tractor', 'Placa']),
+        items,
+        obsGenerales: getVal(row, ['Obs_Generales', 'Observaciones generales']),
+        chofer: getVal(row, ['Chofer', 'Nombre del chofer']),
+        elemento: getVal(row, ['Elemento_Seguridad', 'Elemento de seguridad']),
+        vobo: getVal(row, ['VoBo_Coordinador', 'Vo. Bo. coordinador', 'VoBo'])
+      };
+    }
+
+    function recordStats(rec) {
+      let si = 0, no = 0, obsCount = 0;
+      rec.items.forEach(it => {
+        if (it.estado === 'SÍ') si++;
+        else if (it.estado === 'NO') no++;
+        if (it.obs && it.obs.trim() !== '') obsCount++;
+      });
+      const evals = si + no;
+      const pct = evals > 0 ? Math.round((si / evals) * 1000) / 10 : null;
+      return { si, no, evals, pct, obsCount };
+    }
+
+    function populateFilterOptions() {
+      const lineas = [...new Set(ALL_RECORDS.map(r => r.linea).filter(Boolean))].sort();
+      const placas = [...new Set(ALL_RECORDS.map(r => r.placa).filter(Boolean))].sort();
+      const selL = document.getElementById('filter-linea');
+      const selP = document.getElementById('filter-placa');
+      if (selL) {
+        const v = selL.value;
+        selL.innerHTML = '<option value="">Todas las líneas</option>' + lineas.map(l => `<option value="${l}">${l}</option>`).join('');
+        selL.value = v;
+      }
+      if (selP) {
+        const v = selP.value;
+        selP.innerHTML = '<option value="">Todas las placas</option>' + placas.map(p => `<option value="${p}">${p}</option>`).join('');
+        selP.value = v;
+      }
+    }
+
+    function applyFilters() {
+      const y = document.getElementById('filter-year')?.value || '';
+      const m = document.getElementById('filter-month')?.value || '';
+      const from = document.getElementById('filter-from')?.value || '';
+      const to = document.getElementById('filter-to')?.value || '';
+      const linea = document.getElementById('filter-linea')?.value || '';
+      const placa = document.getElementById('filter-placa')?.value || '';
+
+      FILTERED_RECORDS = ALL_RECORDS.filter(r => {
+        if (y && r.fecha && !r.fecha.startsWith(y)) return false;
+        if (m && r.fecha && r.fecha.slice(5, 7) !== m) return false;
+        if (from && r.fecha && r.fecha < from) return false;
+        if (to && r.fecha && r.fecha > to) return false;
+        if (linea && r.linea !== linea) return false;
+        if (placa && r.placa !== placa) return false;
+        return true;
+      });
+      renderView(currentView);
+    }
+
+    function resetFilters() {
+      ['filter-year', 'filter-month', 'filter-from', 'filter-to', 'filter-linea', 'filter-placa'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      applyFilters();
+    }
+
+    function destroyCharts() {
+      Object.values(charts).forEach(c => { try { c.destroy(); } catch (e) {} });
+      charts = {};
+    }
+
+    function navigate(view) {
+      currentView = view;
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.view === view);
+      });
+      const titles = {
+        dashboard: ['Operaciones / Dashboard', 'Control de inspecciones'],
+        mensuales: ['General / Estadísticas', 'Estadísticas mensuales'],
+        nueva: ['Operaciones / Captura', 'Nueva inspección de tractor'],
+        historial: ['Operaciones / Registro', 'Historial de inspecciones'],
+        tractores: ['Operaciones / Flota', 'Control de tractores'],
+        fallas: ['Operaciones / Calidad', 'Análisis de fallas'],
+        conceptos: ['Análisis / 14 Puntos', 'Cumplimiento por concepto'],
+        lineas: ['Análisis / Tracción', 'Análisis por línea de tracción'],
+        observaciones: ['Análisis / Notas', 'Observaciones recurrentes'],
+        comparativa: ['Análisis / Histórico', 'Comparativa mensual'],
+        reportes: ['Sistema / Exportación', 'Reportes'],
+        configuracion: ['Sistema / Integración', 'Configuración Google Sheets']
+      };
+      const [bc, title] = titles[view] || ['Sistema', 'Panel'];
+      document.getElementById('breadcrumb').textContent = bc;
+      document.getElementById('page-title').textContent = title;
+      document.getElementById('global-filters').classList.toggle('hidden', ['nueva', 'configuracion'].includes(view));
+      renderView(view);
+      const sb = document.getElementById('sidebar');
+      if (sb && sb.classList.contains('open')) toggleSidebar();
+    }
+
+    function computeAggregate(records) {
+      let totalSi = 0, totalNo = 0, sinFallas = 0, conFallas = 0, totalObs = 0;
+      const placasSet = new Set();
+      const byConcept = CONCEPTOS.map(name => ({ name, si: 0, no: 0, obs: 0 }));
+      records.forEach(r => {
+        if (r.placa) placasSet.add(r.placa);
+        const st = recordStats(r);
+        totalSi += st.si;
+        totalNo += st.no;
+        totalObs += st.obsCount;
+        if (st.evals > 0) {
+          if (st.no === 0) sinFallas++;
+          else conFallas++;
+        }
+        r.items.forEach((it, idx) => {
+          if (it.estado === 'SÍ') byConcept[idx].si++;
+          else if (it.estado === 'NO') byConcept[idx].no++;
+          if (it.obs && it.obs.trim() !== '') byConcept[idx].obs++;
+        });
+      });
+      const totalEval = totalSi + totalNo;
+      const cumplimiento = totalEval > 0 ? Math.round((totalSi / totalEval) * 1000) / 10 : 0;
+      return { total: records.length, tractores: placasSet.size, totalSi, totalNo, totalEval, cumplimiento, sinFallas, conFallas, totalObs, byConcept };
+    }
+
+    function renderView(view) {
+      destroyCharts();
+      const container = document.getElementById('view-container');
+      if (view === 'dashboard') renderDashboard(container);
+      else if (view === 'nueva') renderNuevaForm(container);
+      else if (view === 'historial') renderHistorial(container);
+      else if (view === 'fallas') renderFallas(container);
+      else if (view === 'conceptos') renderConceptos(container);
+      else if (view === 'lineas') renderLineas(container);
+      else if (view === 'tractores') renderTractores(container);
+      else if (view === 'observaciones') renderObservaciones(container);
+      else if (view === 'mensuales') renderMensuales(container);
+      else if (view === 'comparativa') renderComparativa(container);
+      else if (view === 'reportes') renderReportes(container);
+      else if (view === 'configuracion') renderConfiguracion(container);
+    }
+
+    function kpiCard(label, value, desc, accent) {
+      return `
+        <div class="card-clean p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">${label}</div>
+          <div class="text-3xl font-extrabold tabular-nums mt-1 ${accent}">${value}</div>
+          <div class="text-xs text-slate-400 mt-1">${desc}</div>
+        </div>
+      `;
+    }
+
+    function renderDashboard(el) {
+      const agg = computeAggregate(FILTERED_RECORDS);
+      el.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          ${kpiCard('Total inspecciones', agg.total, 'Registros del periodo', 'text-[#1D4ED8]')}
+          ${kpiCard('Tractores insp.', agg.tractores, 'Unidades únicas', 'text-slate-900')}
+          ${kpiCard('Cumplimiento', agg.cumplimiento + '%', 'Respuestas SÍ / evaluadas', 'text-[#16A34A]')}
+          ${kpiCard('Total fallas (NO)', agg.totalNo, 'Incumplimientos detectados', 'text-[#C62828]')}
+          ${kpiCard('Sin fallas', agg.sinFallas, 'Inspecciones 100% SÍ', 'text-[#16A34A]')}
+          ${kpiCard('Con incumplimientos', agg.conFallas, 'Al menos 1 respuesta NO', 'text-[#EA580C]')}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="card-clean p-5 lg:col-span-2">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Tendencia de inspecciones</h3>
+            <div class="h-64"><canvas id="chart-trend"></canvas></div>
+          </div>
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Cumplimiento general (SÍ vs NO)</h3>
+            <div class="h-64"><canvas id="chart-donut"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Cumplimiento por concepto (14 puntos)</h3>
+            <div class="h-80"><canvas id="chart-concepts"></canvas></div>
+          </div>
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Fallas más recurrentes (NO)</h3>
+            <div class="h-80"><canvas id="chart-failures"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card-clean p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Inspecciones recientes</h3>
+            <button onclick="navigate('historial')" class="text-xs font-semibold text-[#1D4ED8] hover:underline">Ver todas →</button>
+          </div>
+          ${renderRecordsTable(FILTERED_RECORDS.slice(0, 8))}
+        </div>
+      `;
+
+      const byDate = {};
+      FILTERED_RECORDS.forEach(r => {
+        const d = r.fecha || 'Sin fecha';
+        if (!byDate[d]) byDate[d] = { ok: 0, fail: 0 };
+        const st = recordStats(r);
+        if (st.no > 0) byDate[d].fail++;
+        else byDate[d].ok++;
+      });
+      const dates = Object.keys(byDate).sort();
+      charts.trend = new Chart(document.getElementById('chart-trend'), {
+        type: 'line',
+        data: {
+          labels: dates.length ? dates : ['Sin datos'],
+          datasets: [
+            { label: 'Sin fallas', data: dates.length ? dates.map(d => byDate[d].ok) : [0], borderColor: '#1D4ED8', backgroundColor: 'rgba(29,78,216,0.08)', fill: true, tension: 0.3 },
+            { label: 'Con incumplimientos', data: dates.length ? dates.map(d => byDate[d].fail) : [0], borderColor: '#C62828', tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      charts.donut = new Chart(document.getElementById('chart-donut'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Respuestas SÍ', 'Respuestas NO'],
+          datasets: [{ data: [agg.totalSi, agg.totalNo], backgroundColor: ['#16A34A', '#C62828'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      charts.concepts = new Chart(document.getElementById('chart-concepts'), {
+        type: 'bar',
+        data: {
+          labels: agg.byConcept.map((c, i) => `${i + 1}. ${c.name.slice(0, 22)}`),
+          datasets: [{
+            label: '% Cumplimiento',
+            data: agg.byConcept.map(c => (c.si + c.no) > 0 ? Math.round((c.si / (c.si + c.no)) * 100) : 0),
+            backgroundColor: '#1D4ED8'
+          }]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { max: 100 } }, plugins: { legend: { display: false } } }
+      });
+
+      const failSorted = [...agg.byConcept].sort((a, b) => b.no - a.no).slice(0, 8);
+      charts.failures = new Chart(document.getElementById('chart-failures'), {
+        type: 'bar',
+        data: {
+          labels: failSorted.map(c => c.name.slice(0, 26)),
+          datasets: [{ label: 'Respuestas NO', data: failSorted.map(c => c.no), backgroundColor: '#C62828' }]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderRecordsTable(rows) {
+      if (!rows.length) {
+        return `<div class="text-sm text-slate-400 py-8 text-center">No hay registros que mostrar. Conecta tu Google Sheet en <strong>Configuración</strong> o registra una <strong>Nueva inspección</strong>.</div>`;
+      }
+      return `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                <th class="py-2.5 pr-3">Folio</th>
+                <th class="py-2.5 pr-3">Fecha</th>
+                <th class="py-2.5 pr-3">Horario</th>
+                <th class="py-2.5 pr-3">Línea</th>
+                <th class="py-2.5 pr-3">Placa</th>
+                <th class="py-2.5 pr-3">SÍ</th>
+                <th class="py-2.5 pr-3">NO</th>
+                <th class="py-2.5 pr-3">% Cumpl.</th>
+                <th class="py-2.5 pr-3">Obs.</th>
+                <th class="py-2.5">Detalle</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              ${rows.map((r, idx) => {
+                const st = recordStats(r);
+                const realIdx = ALL_RECORDS.indexOf(r);
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 pr-3 font-semibold text-slate-900">${r.folio || '—'}</td>
+                    <td class="py-2.5 pr-3">${r.fecha || '—'}</td>
+                    <td class="py-2.5 pr-3">${r.horario || '—'}</td>
+                    <td class="py-2.5 pr-3">${r.linea || '—'}</td>
+                    <td class="py-2.5 pr-3 font-medium">${r.placa || '—'}</td>
+                    <td class="py-2.5 pr-3 text-[#16A34A] font-semibold">${st.si}</td>
+                    <td class="py-2.5 pr-3 text-[#C62828] font-semibold">${st.no}</td>
+                    <td class="py-2.5 pr-3">${st.pct !== null ? st.pct + '%' : '—'}</td>
+                    <td class="py-2.5 pr-3">${st.obsCount > 0 ? `<span class="badge-obs px-2 py-0.5 rounded-full font-semibold">${st.obsCount}</span>` : '0'}</td>
+                    <td class="py-2.5"><button onclick="openDrawer(${realIdx})" class="text-[#1D4ED8] font-semibold hover:underline">Ver</button></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function openDrawer(idx) {
+      const r = ALL_RECORDS[idx];
+      if (!r) return;
+      document.getElementById('drawer-title').textContent = `Folio: ${r.folio || 'Sin folio'} — Placa: ${r.placa || '—'}`;
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded-lg">
+          <div><span class="text-slate-400">Fecha:</span> <strong>${r.fecha || '—'}</strong></div>
+          <div><span class="text-slate-400">Horario:</span> <strong>${r.horario || '—'}</strong></div>
+          <div><span class="text-slate-400">Línea:</span> <strong>${r.linea || '—'}</strong></div>
+          <div><span class="text-slate-400">Chofer:</span> <strong>${r.chofer || '—'}</strong></div>
+          <div><span class="text-slate-400">Elemento:</span> <strong>${r.elemento || '—'}</strong></div>
+          <div><span class="text-slate-400">Vo. Bo.:</span> <strong>${r.vobo || '—'}</strong></div>
+        </div>
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase text-slate-500">14 Conceptos Evaluados</div>
+          ${r.items.map((it, i) => `
+            <div class="border border-slate-200 rounded-lg p-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-medium text-slate-800">${i + 1}. ${it.name}</span>
+                <span class="px-2 py-0.5 rounded font-bold ${it.estado === 'SÍ' ? 'badge-si' : it.estado === 'NO' ? 'badge-no' : 'bg-slate-100 text-slate-500'}">${it.estado || 'Vacío'}</span>
+              </div>
+              ${it.obs ? `<div class="mt-1.5 text-slate-600 bg-orange-50 px-2 py-1 rounded">Obs: ${it.obs}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+        ${r.obsGenerales ? `<div class="text-xs bg-slate-50 p-3 rounded-lg"><strong>Observaciones generales:</strong> ${r.obsGenerales}</div>` : ''}
+      `;
+      document.getElementById('detail-drawer').classList.remove('hidden');
+    }
+
+    function closeDrawer() {
+      document.getElementById('detail-drawer').classList.add('hidden');
+    }
+
+    function renderNuevaForm(el) {
+      el.innerHTML = `
+        <form onsubmit="submitInspection(event)" class="space-y-6 max-w-4xl">
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">1. Datos generales</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              <div><label class="font-semibold text-slate-600 block mb-1">Folio *</label><input name="folio" required class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Ej. 23926" /></div>
+              <div><label class="font-semibold text-slate-600 block mb-1">Fecha *</label><input name="fecha" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2" value="${new Date().toISOString().slice(0,10)}" /></div>
+              <div><label class="font-semibold text-slate-600 block mb-1">Horario *</label><input name="horario" required class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Ej. 08:30" /></div>
+              <div><label class="font-semibold text-slate-600 block mb-1">Línea de tracción *</label><input name="linea" required class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Ej. L1" /></div>
+              <div><label class="font-semibold text-slate-600 block mb-1">Placa del tractor *</label><input name="placa" required class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Ej. 12-AB-34" /></div>
+            </div>
+          </div>
+
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">2. Evaluación de los 14 conceptos</h3>
+            <div class="space-y-3">
+              ${CONCEPTOS.map((c, i) => `
+                <div class="border border-slate-200 rounded-lg p-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-slate-800">${i + 1}. ${c}</span>
+                    <div class="flex items-center gap-3 text-xs">
+                      <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="p${i+1}_estado" value="SÍ" /> <span class="text-[#16A34A] font-bold">SÍ</span></label>
+                      <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="p${i+1}_estado" value="NO" /> <span class="text-[#C62828] font-bold">NO</span></label>
+                    </div>
+                  </div>
+                  <input name="p${i+1}_obs" class="mt-2 w-full text-xs border border-slate-200 rounded px-2.5 py-1.5" placeholder="Observación individual (opcional)" />
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card-clean p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">3. Observaciones generales y certificación</h3>
+            <div class="space-y-4 text-xs">
+              <div><label class="font-semibold text-slate-600 block mb-1">Observaciones generales</label><textarea name="obsGenerales" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2"></textarea></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div><label class="font-semibold text-slate-600 block mb-1">Nombre del chofer</label><input name="chofer" class="w-full border border-slate-300 rounded-lg px-3 py-2" /></div>
+                <div><label class="font-semibold text-slate-600 block mb-1">Elemento de seguridad</label><input name="elemento" class="w-full border border-slate-300 rounded-lg px-3 py-2" /></div>
+                <div><label class="font-semibold text-slate-600 block mb-1">Vo. Bo. coordinador</label><input name="vobo" class="w-full border border-slate-300 rounded-lg px-3 py-2" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button type="submit" class="bg-[#C62828] hover:bg-red-800 text-white text-sm font-semibold px-6 py-2.5 rounded-lg">Guardar inspección</button>
+            <span id="form-msg" class="text-xs font-medium text-slate-500"></span>
+          </div>
+        </form>
+      `;
+    }
+
+    async function submitInspection(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const items = CONCEPTOS.map((name, i) => ({
+        name,
+        estado: fd.get(`p${i+1}_estado`) || '',
+        obs: (fd.get(`p${i+1}_obs`) || '').trim()
+      }));
+      const rec = {
+        folio: (fd.get('folio') || '').trim(),
+        fecha: fd.get('fecha') || '',
+        horario: (fd.get('horario') || '').trim(),
+        linea: (fd.get('linea') || '').trim(),
+        placa: (fd.get('placa') || '').trim().toUpperCase(),
+        items,
+        obsGenerales: (fd.get('obsGenerales') || '').trim(),
+        chofer: (fd.get('chofer') || '').trim(),
+        elemento: (fd.get('elemento') || '').trim(),
+        vobo: (fd.get('vobo') || '').trim()
+      };
+
+      ALL_RECORDS.unshift(rec);
+      saveLocal();
+      populateFilterOptions();
+
+      const msg = document.getElementById('form-msg');
+      if (APPS_SCRIPT_URL) {
+        const payload = {
+          "Folio": rec.folio,
+          "Fecha": rec.fecha,
+          "Horario": rec.horario,
+          "Línea de tracción": rec.linea,
+          "Placa del tractor": rec.placa,
+          "Observaciones generales": rec.obsGenerales,
+          "Nombre del chofer": rec.chofer,
+          "Elemento de seguridad": rec.elemento,
+          "Vo. Bo. coordinador": rec.vobo
+        };
+        rec.items.forEach((it, i) => {
+          payload[`P${i+1}_Estado`] = it.estado;
+          payload[`P${i+1}_Obs`] = it.obs;
+          payload[it.name] = it.estado;
+        });
+        try {
+          await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          msg.textContent = 'Guardado en la app y enviado a Google Sheets.';
+        } catch (err) {
+          msg.textContent = 'Guardado localmente. Error al enviar a Sheets.';
+        }
+      } else {
+        msg.textContent = 'Guardado localmente. Configura tu URL en Sistema → Configuración.';
+      }
+      e.target.reset();
+      applyFilters();
+    }
+
+    function renderHistorial(el) {
+      el.innerHTML = `
+        <div class="card-clean p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <input id="search-hist" oninput="filterHistTable()" placeholder="Buscar por folio o placa..." class="text-xs border border-slate-300 rounded-lg px-3 py-2 w-64" />
+            <button onclick="exportCSV()" class="bg-[#1D4ED8] text-white text-xs font-semibold px-4 py-2 rounded-lg">Exportar CSV</button>
+          </div>
+          <div id="hist-table-wrap">${renderRecordsTable(FILTERED_RECORDS)}</div>
+        </div>
+      `;
+    }
+
+    function filterHistTable() {
+      const q = (document.getElementById('search-hist')?.value || '').toLowerCase();
+      const rows = FILTERED_RECORDS.filter(r =>
+        (r.folio || '').toLowerCase().includes(q) || (r.placa || '').toLowerCase().includes(q)
+      );
+      document.getElementById('hist-table-wrap').innerHTML = renderRecordsTable(rows);
+    }
+
+    function renderFallas(el) {
+      const agg = computeAggregate(FILTERED_RECORDS);
+      const sorted = [...agg.byConcept].sort((a, b) => b.no - a.no);
+      el.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          ${kpiCard('Total incumplimientos (NO)', agg.totalNo, 'Solo respuestas NO', 'text-[#C62828]')}
+          ${kpiCard('Observaciones escritas', agg.totalObs, 'Separadas de fallas', 'text-[#EA580C]')}
+          ${kpiCard('Inspecciones con fallas', agg.conFallas, 'Con al menos 1 NO', 'text-slate-900')}
+        </div>
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Conceptos ordenados por incidencia (NO)</h3>
+          <table class="w-full text-left text-xs tabular-nums">
+            <thead><tr class="border-b border-slate-200 text-slate-500 uppercase"><th class="py-2">Concepto</th><th class="py-2">NO</th><th class="py-2">SÍ</th><th class="py-2">% Incumpl.</th><th class="py-2">Observaciones</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${sorted.map(c => {
+                const tot = c.si + c.no;
+                const inc = tot > 0 ? Math.round((c.no / tot) * 1000) / 10 : 0;
+                return `<tr><td class="py-2 font-medium">${c.name}</td><td class="py-2 text-[#C62828] font-bold">${c.no}</td><td class="py-2 text-[#16A34A]">${c.si}</td><td class="py-2">${inc}%</td><td class="py-2 text-[#EA580C]">${c.obs}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderConceptos(el) {
+      const agg = computeAggregate(FILTERED_RECORDS);
+      el.innerHTML = `
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Cumplimiento detallado de los 14 conceptos</h3>
+          <table class="w-full text-left text-xs tabular-nums">
+            <thead><tr class="border-b border-slate-200 text-slate-500 uppercase"><th class="py-2">#</th><th class="py-2">Concepto</th><th class="py-2">Revisiones</th><th class="py-2">SÍ</th><th class="py-2">NO</th><th class="py-2">% Cumpl.</th><th class="py-2">Obs.</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${agg.byConcept.map((c, i) => {
+                const tot = c.si + c.no;
+                const pct = tot > 0 ? Math.round((c.si / tot) * 1000) / 10 : 0;
+                return `<tr><td class="py-2">${i+1}</td><td class="py-2 font-medium">${c.name}</td><td class="py-2">${tot}</td><td class="py-2 text-[#16A34A] font-semibold">${c.si}</td><td class="py-2 text-[#C62828] font-semibold">${c.no}</td><td class="py-2 font-bold">${tot ? pct + '%' : '—'}</td><td class="py-2">${c.obs}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderLineas(el) {
+      const map = {};
+      FILTERED_RECORDS.forEach(r => {
+        const k = r.linea || 'Sin línea';
+        if (!map[k]) map[k] = { count: 0, si: 0, no: 0, obs: 0 };
+        const st = recordStats(r);
+        map[k].count++; map[k].si += st.si; map[k].no += st.no; map[k].obs += st.obsCount;
+      });
+      const rows = Object.entries(map).sort((a, b) => b[1].count - a[1].count);
+      el.innerHTML = `
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Inspecciones por línea de tracción</h3>
+          <table class="w-full text-left text-xs tabular-nums">
+            <thead><tr class="border-b border-slate-200 text-slate-500 uppercase"><th class="py-2">Línea</th><th class="py-2">Inspecciones</th><th class="py-2">SÍ</th><th class="py-2">NO</th><th class="py-2">% Cumpl.</th><th class="py-2">Obs.</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(([k, v]) => {
+                const tot = v.si + v.no;
+                return `<tr><td class="py-2 font-semibold">${k}</td><td class="py-2">${v.count}</td><td class="py-2 text-[#16A34A]">${v.si}</td><td class="py-2 text-[#C62828]">${v.no}</td><td class="py-2 font-bold">${tot ? Math.round((v.si/tot)*1000)/10 + '%' : '—'}</td><td class="py-2">${v.obs}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderTractores(el) {
+      const map = {};
+      FILTERED_RECORDS.forEach(r => {
+        const k = r.placa || 'Sin placa';
+        if (!map[k]) map[k] = { count: 0, si: 0, no: 0, obs: 0 };
+        const st = recordStats(r);
+        map[k].count++; map[k].si += st.si; map[k].no += st.no; map[k].obs += st.obsCount;
+      });
+      const rows = Object.entries(map).sort((a, b) => b[1].count - a[1].count);
+      el.innerHTML = `
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Control por tractor (Placa)</h3>
+          <table class="w-full text-left text-xs tabular-nums">
+            <thead><tr class="border-b border-slate-200 text-slate-500 uppercase"><th class="py-2">Placa</th><th class="py-2">Inspecciones</th><th class="py-2">SÍ</th><th class="py-2">NO</th><th class="py-2">% Cumpl.</th><th class="py-2">Obs.</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rows.map(([k, v]) => {
+                const tot = v.si + v.no;
+                return `<tr><td class="py-2 font-semibold">${k}</td><td class="py-2">${v.count}</td><td class="py-2 text-[#16A34A]">${v.si}</td><td class="py-2 text-[#C62828]">${v.no}</td><td class="py-2 font-bold">${tot ? Math.round((v.si/tot)*1000)/10 + '%' : '—'}</td><td class="py-2">${v.obs}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderObservaciones(el) {
+      const obsMap = {};
+      FILTERED_RECORDS.forEach(r => {
+        r.items.forEach(it => {
+          if (it.obs && it.obs.trim()) {
+            const key = it.obs.trim();
+            obsMap[key] = (obsMap[key] || 0) + 1;
+          }
+        });
+      });
+      const rows = Object.entries(obsMap).sort((a, b) => b[1] - a[1]);
+      el.innerHTML = `
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">Observaciones escritas recurrentes</h3>
+          <p class="text-xs text-slate-400 mb-4">Estas observaciones pueden pertenecer a respuestas SÍ o NO y no se contabilizan automáticamente como fallas.</p>
+          ${rows.length ? `<table class="w-full text-left text-xs tabular-nums"><thead><tr class="border-b border-slate-200 text-slate-500 uppercase"><th class="py-2">Observación</th><th class="py-2">Frecuencia</th></tr></thead><tbody class="divide-y divide-slate-100">${rows.map(([k, v]) => `<tr><td class="py-2">${k}</td><td class="py-2 font-bold text-[#EA580C]">${v}</td></tr>`).join('')}</tbody></table>` : '<div class="text-xs text-slate-400 py-6 text-center">Sin observaciones registradas en el periodo.</div>'}
+        </div>
+      `;
+    }
+
+    function renderMensuales(el) {
+      const agg = computeAggregate(FILTERED_RECORDS);
+      const conChofer = FILTERED_RECORDS.filter(r => r.chofer).length;
+      const conElemento = FILTERED_RECORDS.filter(r => r.elemento).length;
+      const conVobo = FILTERED_RECORDS.filter(r => r.vobo).length;
+      el.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          ${kpiCard('Folios registrados', agg.total, 'Control documental', 'text-[#1D4ED8]')}
+          ${kpiCard('Con chofer', conChofer, 'Firma / nombre capturado', 'text-slate-900')}
+          ${kpiCard('Con elemento seg.', conElemento, 'Inspector identificado', 'text-slate-900')}
+          ${kpiCard('Con Vo. Bo. coord.', conVobo, 'Aprobación registrada', 'text-[#16A34A]')}
+        </div>
+      `;
+    }
+
+    function renderComparativa(el) {
+      const byMonth = {};
+      ALL_RECORDS.forEach(r => {
+        const m = r.fecha ? r.fecha.slice(0, 7) : 'Sin fecha';
+        if (!byMonth[m]) byMonth[m] = { count: 0, si: 0, no: 0 };
+        const st = recordStats(r);
+        byMonth[m].count++; byMonth[m].si += st.si; byMonth[m].no += st.no;
+      });
+      const months = Object.keys(byMonth).sort();
+      el.innerHTML = `
+        <div class="card-clean p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Comparativa mensual</h3>
+          <table class="w-full text-left text-xs tabular-nums">
+            <thead><tr class="border-b border-slate-200 text-slate-500 uppercase"><th class="py-2">Mes</th><th class="py-2">Inspecciones</th><th class="py-2">SÍ</th><th class="py-2">NO</th><th class="py-2">% Cumpl.</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${months.map(m => {
+                const v = byMonth[m]; const tot = v.si + v.no;
+                return `<tr><td class="py-2 font-semibold">${m}</td><td class="py-2">${v.count}</td><td class="py-2 text-[#16A34A]">${v.si}</td><td class="py-2 text-[#C62828]">${v.no}</td><td class="py-2 font-bold">${tot ? Math.round((v.si/tot)*1000)/10 + '%' : '—'}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderReportes(el) {
+      el.innerHTML = `
+        <div class="card-clean p-5 max-w-xl space-y-4">
+          <h3 class="text-sm font-bold text-slate-900">Exportación de reportes</h3>
+          <p class="text-xs text-slate-500">Descarga los registros filtrados actualmente en formato CSV compatible con Excel y Google Sheets.</p>
+          <button onclick="exportCSV()" class="bg-[#1D4ED8] hover:bg-blue-800 text-white text-sm font-semibold px-5 py-2.5 rounded-lg">Descargar reporte CSV</button>
+        </div>
+      `;
+    }
+
+    function exportCSV() {
+      const headers = ['Folio','Fecha','Horario','Linea','Placa','SI','NO','Pct_Cumplimiento','Obs_Count','Chofer','Elemento_Seguridad','VoBo_Coordinador'];
+      const lines = [headers.join(',')];
+      FILTERED_RECORDS.forEach(r => {
+        const st = recordStats(r);
+        const vals = [r.folio, r.fecha, r.horario, r.linea, r.placa, st.si, st.no, st.pct ?? '', st.obsCount, r.chofer, r.elemento, r.vobo];
+        lines.push(vals.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `inspecciones-tractores-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    function renderConfiguracion(el) {
+      el.innerHTML = `
+        <div class="card-clean p-5 max-w-2xl space-y-4">
+          <h3 class="text-sm font-bold text-slate-900">Conexión con Google Sheets (Apps Script)</h3>
+          <p class="text-xs text-slate-500">Pega aquí la URL de implementación web (terminada en <code>/exec</code>) de tu archivo <code>Code.gs</code> en Google Sheets.</p>
+          <input id="sheets-url-input" value="${APPS_SCRIPT_URL}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2" />
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveSheetsUrl()" class="bg-[#1D4ED8] hover:bg-blue-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">Guardar y conectar</button>
+            <button onclick="loadFromSheets()" class="border border-slate-300 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg">Sincronizar ahora</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveSheetsUrl() {
+      APPS_SCRIPT_URL = (document.getElementById('sheets-url-input')?.value || '').trim();
+      localStorage.setItem('ti_tractores_sheets_url', APPS_SCRIPT_URL);
+      loadFromSheets();
+    }
+
+    populateFilterOptions();
+    applyFilters();
+    if (APPS_SCRIPT_URL) loadFromSheets();
+  </script>
+</body>
+</html>
