@@ -1199,12 +1199,12 @@
         newRecord.elementoSeguridad,
         newRecord.voBoCoordinador
       ];
-      fetch(SCRIPT_URL, {{
+      fetch(SCRIPT_URL, {
         method: "POST",
         mode: "no-cors",
         headers: {{ "Content-Type": "application/json" }},
         body: JSON.stringify({{ row: rowPayload }})
-      }}).catch(err => console.error("Error enviando a Sheets:", err));
+      }).catch(err => console.error("Error enviando a Sheets:", err));
       populateFilterSelects();
       showToast(`Inspección ${newRecord.folio} guardada. Dashboard y estadísticas actualizados.`);
       navigate("dashboard");
